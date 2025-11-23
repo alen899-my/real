@@ -1,9 +1,9 @@
 import UsersTable from "../../components//users/users-table";
-
+import AddNewUser from "../../components/users/AddNewUser";
 export default function UsersPage() {
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-semibold text-gray-100">Users</h2>
+      <AddNewUser/>
       <UsersTable />
     </div>
   );

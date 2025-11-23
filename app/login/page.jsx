@@ -1,21 +1,45 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
-import { GalleryVerticalEnd } from "lucide-react";
+import { useRouter } from "next/navigation";
 import logincover from "@/lib/logincover.jpg";
+
+import { useForm } from "react-hook-form";
+import { yupResolver } from "@hookform/resolvers/yup";
+import * as yup from "yup";
+
+// ✅ Validation Schema (same as your reference)
+const schema = yup.object().shape({
+  email: yup.string().email("Invalid email").required("Email is required"),
+  password: yup.string().required("Password is required"),
+});
 
 export default function LoginPage() {
   const router = useRouter();
-  const [form, setForm] = useState({ email: "", password: "" });
-  const [err, setErr] = useState("");
-  const [loading, setLoading] = useState(false);
 
-  async function handleLogin(e) {
-    e.preventDefault();
-    setLoading(true);
-    setErr("");
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [backendError, setBackendError] = useState("");
+
+  // ▶ react-hook-form setup
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
+    resolver: yupResolver(schema),
+  });
+
+  // ▶ if already logged in, redirect
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (token) router.replace("/dashboard");
+  }, [router]);
+
+  // ▶ Handle login
+  const onSubmit = async (form) => {
+    setBackendError("");
+    setShowSuccess(false);
 
     try {
       const res = await fetch("/api/auth/login", {
@@ -27,112 +51,103 @@ export default function LoginPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Login failed");
 
+      // Success banner
+      setShowSuccess(true);
+
       localStorage.setItem("token", data.token);
       localStorage.setItem("user", JSON.stringify(data.user));
 
-      router.push("/dashboard");
+      setTimeout(() => router.push("/dashboard"), 1500);
     } catch (e) {
-      setErr(e.message);
-    } finally {
-      setLoading(false);
+      setBackendError(e.message);
+      setShowSuccess(false);
     }
-  }
+  };
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-4 bg-neutral-900 text-gray-100">
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-4 bg-gray-50">
 
       {/* ================= LEFT IMAGE (3/4 WIDTH) ================= */}
-      <div className="relative hidden lg:block lg:col-span-3">
+      <div className="relative hidden lg:block lg:col-span-3 h-screen">
         <Image
           src={logincover}
           alt="Login Background"
-          className="absolute inset-0 h-full w-full object-cover rounded-r-[40px] shadow-2xl opacity-90 dark:brightness-50"
+          className="absolute inset-0 h-full w-full object-cover"
+          priority
         />
-
-        <div className="absolute bottom-10 left-10 text-white drop-shadow-xl">
-          <h2 className="text-4xl font-bold">Welcome Back</h2>
-          <p className="text-lg text-gray-200 opacity-90 mt-1">
-            Login to access your dashboard
-          </p>
-        </div>
       </div>
 
       {/* ================= RIGHT LOGIN PANEL ================= */}
-      <div className="flex flex-col justify-center px-8 py-14">
-
-        {/* Branding */}
-        <div className="flex items-center gap-3 mb-10 justify-center lg:justify-start">
-          <div className="bg-primary text-primary-foreground w-11 h-11 rounded-md flex items-center justify-center shadow-md bg-blue-600">
-            <GalleryVerticalEnd className="w-5 h-5 text-white" />
-          </div>
-          <span className="text-2xl font-semibold tracking-wide">Vst Inc</span>
-        </div>
+      <div className="flex flex-col justify-center px-8 py-12 bg-white shadow-xl h-screen overflow-auto">
 
         {/* Login Card */}
-        <div className="backdrop-blur-md bg-neutral-800/60 border border-neutral-700 p-8 rounded-2xl shadow-xl max-w-md w-full mx-auto">
+        <div className="bg-white border border-gray-200 p-8 rounded-2xl shadow-lg max-w-md w-full mx-auto">
 
-          <h2 className="text-3xl font-semibold text-white mb-2">Login</h2>
-          <p className="text-sm text-gray-400 mb-6">
-            Enter your credentials to continue
-          </p>
+          <h2 className="text-3xl font-semibold text-gray-900 mb-1">Login</h2>
+          <p className="text-sm text-gray-600 mb-4">Enter your credentials to continue</p>
 
-          {err && (
-            <div className="mb-4 text-sm text-red-300 bg-red-800/40 p-2 rounded-md border border-red-700">
-              {err}
+          {/* SUCCESS BANNER */}
+          {showSuccess && (
+            <div className="mb-3 text-sm text-green-700 bg-green-100 p-2 rounded-md border border-green-300 text-center">
+              Logging in...
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-5">
-            
+          {/* BACKEND ERROR */}
+          {backendError && (
+            <div className="mb-3 text-sm text-red-700 bg-red-100 p-2 rounded-md border border-red-300 text-center">
+              {backendError}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+
             {/* Email */}
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
                 Email Address
               </label>
               <input
                 type="email"
-                value={form.email}
-                onChange={(e) =>
-                  setForm({ ...form, email: e.target.value })
-                }
-                className="w-full p-3 bg-neutral-900 border border-neutral-700 rounded-lg text-gray-200 placeholder-gray-500 focus:ring-2 focus:ring-blue-500 outline-none"
+                {...register("email")}
+                className="w-full p-3 bg-white border border-gray-300 rounded-lg text-gray-800 placeholder-gray-400 focus:ring-2 focus:ring-blue-500 outline-none"
                 placeholder="Enter your email"
-                required
               />
+              {errors.email && (
+                <p className="text-red-600 text-sm">{errors.email.message}</p>
+              )}
             </div>
 
             {/* Password */}
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
                 Password
               </label>
               <input
                 type="password"
-                value={form.password}
-                onChange={(e) =>
-                  setForm({ ...form, password: e.target.value })
-                }
-                className="w-full p-3 bg-neutral-900 border border-neutral-700 rounded-lg text-gray-200 placeholder-gray-500 focus:ring-2 focus:ring-blue-500 outline-none"
+                {...register("password")}
+                className="w-full p-3 bg-white border border-gray-300 rounded-lg text-gray-800 placeholder-gray-400 focus:ring-2 focus:ring-blue-500 outline-none"
                 placeholder="Enter your password"
-                required
               />
+              {errors.password && (
+                <p className="text-red-600 text-sm">{errors.password.message}</p>
+              )}
             </div>
 
             {/* Submit */}
             <button
-              disabled={loading}
-              className="w-full p-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition disabled:opacity-50"
+              className="w-full p-3 bg-black hover:bg-gray-800 text-white rounded-full font-medium transition shadow-md"
             >
-              {loading ? "Logging in..." : "Login"}
+              Login
             </button>
           </form>
 
-          {/* Signup */}
-          <p className="text-center text-sm text-gray-400 mt-4">
+          {/* Signup Link */}
+          <p className="text-center text-sm text-gray-600 mt-4">
             Don’t have an account?{" "}
             <a
               href="/signup"
-              className="text-blue-400 hover:text-blue-300 underline"
+              className="text-blue-600 hover:text-blue-800 underline font-medium"
             >
               Sign Up
             </a>

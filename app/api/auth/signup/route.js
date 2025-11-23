@@ -1,4 +1,4 @@
-// app/api/auth/signup/route.js
+
 import connect from "../../../../lib/mongodb";
 import User from "../../../../models/User";
 import bcrypt from "bcryptjs";
@@ -7,9 +7,14 @@ import { signToken } from "../../../../lib/auth";
 export async function POST(req) {
   try {
     const body = await req.json();
-    const { name, email, password } = body;
-    if (!name || !email || !password) {
-      return new Response(JSON.stringify({ error: "Missing fields" }), { status: 400 });
+    const { name, email, department, phone, password, confirmPassword } = body;
+
+    if (!name || !email || !department || !phone || !password || !confirmPassword) {
+      return new Response(JSON.stringify({ error: "All fields are required" }), { status: 400 });
+    }
+
+    if (password !== confirmPassword) {
+      return new Response(JSON.stringify({ error: "Passwords do not match" }), { status: 400 });
     }
 
     await connect();
@@ -22,13 +27,19 @@ export async function POST(req) {
     const salt = await bcrypt.genSalt(10);
     const hashed = await bcrypt.hash(password, salt);
 
-    const user = await User.create({ name, email, password: hashed });
+    const user = await User.create({
+      name,
+      email,
+      department,
+      phone,
+      password: hashed,
+    });
+
     const token = signToken({ id: user._id, email: user.email });
 
-    // return token + basic user info
     return new Response(JSON.stringify({
       token,
-      user: { id: user._id, name: user.name, email: user.email }
+      user: { id: user._id, name: user.name, email: user.email, department, phone }
     }), { status: 201 });
   } catch (err) {
     console.error(err);
